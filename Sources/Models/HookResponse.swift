@@ -70,18 +70,31 @@ struct HookResponse: Sendable {
         return HookResponse(json: json)
     }
 
-    /// Stop hook: block the stop and deliver the user's panel reply as the
-    /// reason. Claude Code injects it into the conversation as
-    /// "Stop hook feedback: <reason>" and resumes working on it.
+    /// Claude Code caps Stop `additionalContext` at 10,000 chars; past that it
+    /// saves the text to a file and shows Claude only a 2,000-char preview.
+    private static let stopContextLimit = 9_500
+
+    /// Stop hook: keep Claude going and deliver the user's panel reply.
+    /// Uses `hookSpecificOutput.additionalContext` (Claude Code ≥ 2.1.163):
+    /// the turn continues exactly like `decision: "block"` (same loop
+    /// protections), but the transcript labels it "Stop hook feedback"
+    /// instead of showing "Stop hook reported a problem" / a blocking error.
     static func stopBlock(reason userText: String) -> HookResponse {
+        let prefix = "Messaggio dell'utente inviato da ClaudeBell (rispondi come a un normale prompt dell'utente):\n\n"
+        var body = userText
+        if prefix.count + body.count > stopContextLimit {
+            body = String(body.prefix(stopContextLimit - prefix.count)) + "\n[…messaggio troncato]"
+        }
         let payload: [String: Any] = [
-            "decision": "block",
-            "reason": "L'utente ha risposto da ClaudeBell: \(userText)"
+            "hookSpecificOutput": [
+                "hookEventName": "Stop",
+                "additionalContext": prefix + body
+            ]
         ]
         guard let data = try? JSONSerialization.data(withJSONObject: payload),
               let json = String(data: data, encoding: .utf8) else {
             print("[HookResponse] WARNING: stopBlock serialization failed, falling back")
-            return HookResponse(json: #"{"decision":"block","reason":"L'utente ha risposto da ClaudeBell (testo non serializzabile)."}"#)
+            return HookResponse(json: #"{"hookSpecificOutput":{"hookEventName":"Stop","additionalContext":"L'utente ha risposto da ClaudeBell, ma il testo non è serializzabile."}}"#)
         }
         return HookResponse(json: json)
     }

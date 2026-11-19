@@ -32,7 +32,7 @@ See [BUILDING.md](BUILDING.md) for the build workflow.
 
 ## Hooks configuration
 
-Hooks are installed in `~/.claude/settings.json` by `HookInstaller.install()`. All hooks point to `http://localhost:19485/hooks/{endpoint}`. The full list: PermissionRequest, Notification, PreToolUse, PostToolUseFailure, Stop, SessionEnd, UserPromptSubmit. The Stop hook is a long-poll: ClaudeBell holds it open (configurable, default 5 min) and answers `{"decision":"block","reason":…}` to deliver panel replies directly — see docs/superpowers/specs/2026-06-02-stop-hook-direct-reply-design.md.
+Hooks are installed in `~/.claude/settings.json` by `HookInstaller.install()`. All hooks point to `http://localhost:19485/hooks/{endpoint}`. The full list: PermissionRequest, Notification, PreToolUse, PostToolUseFailure, Stop, SessionEnd, UserPromptSubmit. The Stop hook is a long-poll: ClaudeBell holds it open (configurable, default 5 min) and answers `{"hookSpecificOutput":{"hookEventName":"Stop","additionalContext":…}}` to deliver panel replies directly (Claude Code ≥ 2.1.163; unlike `decision:"block"` it is not shown as "Stop hook reported a problem") — see docs/superpowers/specs/2026-06-02-stop-hook-direct-reply-design.md.
 
 ## Testing changes
 

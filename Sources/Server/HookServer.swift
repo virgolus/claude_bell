@@ -175,7 +175,7 @@ final class HookServer: Sendable {
             let holdSeconds = TimeInterval(DirectReplySettings.holdSeconds)
 
             // Hold the request open: a panel reply resumes it with
-            // {"decision":"block","reason":…}; timeout/dismiss/focus/SessionEnd
+            // hookSpecificOutput.additionalContext; timeout/dismiss/focus/SessionEnd
             // resume it with {} (normal stop). Esc in the terminal aborts the
             // connection → onCancel releases the hold. Both the registration
             // and the cancellation hop to the MainActor, which serializes
