@@ -44,8 +44,10 @@ Use the Edit tool to update the file. Ensure valid JSON.
 ## 4. Build release binary
 
 ```bash
-swift build -c release
+SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk swift build -c release
 ```
+
+`SDKROOT` is needed because the Command Line Tools' 27.x SDK turns `@State` into a macro but ships without its plugin, so the build fails with `external macro implementation type 'SwiftUIMacros.StateMacro' could not be found`. Drop it once a plain `swift build -c release` works (full Xcode, or fixed Command Line Tools).
 
 Wait for the build to complete successfully before proceeding.
 
@@ -55,8 +57,12 @@ Copy the release binary and the changelog directly into the app bundle. The chan
 
 Also clean up any leftover SPM sub-bundle from older builds, since `swift build` may still emit `.build/.../ClaudeBell_ClaudeBell.bundle/` even though the target no longer declares resources.
 
+**Never hard-code the build path.** SwiftPM has moved it before: `.build/arm64-apple-macosx/release/` may still hold an old binary, and copying that ships the previous version without any error. Ask SwiftPM for the path, and stop if the check below fails.
+
 ```bash
-cp .build/arm64-apple-macosx/release/ClaudeBell ClaudeBell.app/Contents/MacOS/ClaudeBell
+BIN="$(swift build -c release --show-bin-path)/ClaudeBell"
+[ "$BIN" -nt Sources/App/AppVersion.swift ] || { echo "STALE BINARY: $BIN"; exit 1; }
+cp "$BIN" ClaudeBell.app/Contents/MacOS/ClaudeBell
 rm -rf ClaudeBell.app/ClaudeBell_ClaudeBell.bundle ClaudeBell.app/Contents/Resources/ClaudeBell_ClaudeBell.bundle
 cp public/changelog.json ClaudeBell.app/Contents/Resources/changelog.json
 ```
