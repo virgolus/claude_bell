@@ -453,9 +453,8 @@ private func sectionHeader(_ title: String, systemImage: String) -> some View {
 
 // MARK: - Window accessor
 
-/// Registers the hosting NSWindow with SettingsWindowController so the
-/// rest of the app can still reference it (e.g. to distinguish it from
-/// the menu bar panel when repositioning).
+/// Registers the hosting NSWindow with SettingsWindowController so it can
+/// bring an already open Settings window forward.
 private struct SettingsWindowAccessor: NSViewRepresentable {
     func makeNSView(context: Context) -> NSView {
         let view = NSView()

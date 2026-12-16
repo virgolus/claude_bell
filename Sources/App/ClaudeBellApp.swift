@@ -16,6 +16,7 @@ struct ClaudeBellApp: App {
         MenuBarExtra {
             ContentView()
                 .environmentObject(store)
+                .background(PanelWindowAccessor())
         } label: {
             Label {
                 Text("Claude Bell")
@@ -64,22 +65,11 @@ struct ClaudeBellApp: App {
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    private weak var panelWindow: NSWindow?
-
-    private func isPanelWindow(_ window: NSWindow) -> Bool {
-        if let known = panelWindow {
-            return window === known
-        }
-        if window === SettingsWindowController.shared.windowRef {
-            return false
-        }
-        if let button = findStatusButton(), window === button.window {
-            return false
-        }
-        guard window.contentView != nil else { return false }
-        panelWindow = window
-        return true
-    }
+    /// The menu bar panel, registered by `PanelWindowAccessor` from inside its
+    /// content. Don't infer it from window notifications: status bar windows
+    /// (macOS 27 creates several per icon) and context menus look the same there,
+    /// and mistaking one for the panel leaves the real panel unpositioned.
+    static weak var panelWindow: NSWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Esc to close panel, ⌘, to open settings
@@ -147,7 +137,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ) { [weak self] note in
             guard let window = note.object as? NSWindow else { return }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
-                guard let self, self.isPanelWindow(window) else { return }
+                guard let self, window === Self.panelWindow else { return }
                 self.applyPanelPosition(window)
                 // The panel is on screen: whatever it lists has now been shown,
                 // so those notifications may be reaped when the session advances.
@@ -164,7 +154,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let window = note.object as? NSWindow,
                   window.occlusionState.contains(.visible) else { return }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-                guard let self, self.isPanelWindow(window) else { return }
+                guard let self, window === Self.panelWindow else { return }
                 self.applyPanelPosition(window)
             }
         }
@@ -342,6 +332,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func togglePanel() {
+        if endExpandedSession() || requestExpandedSession() { return }
         if let button = findStatusButton() {
             button.performClick(nil)
         } else {
@@ -350,10 +341,46 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func dismissPanel() {
-        guard let panel = panelWindow, panel.isVisible else { return }
+        guard let panel = Self.panelWindow, panel.isVisible else { return }
+        if endExpandedSession() { return }
         if let button = findStatusButton() {
             button.performClick(nil)
         }
+    }
+
+    // MARK: - Expanded interface sessions (macOS 27+)
+    //
+    // From macOS 27, MenuBarExtra shows its panel through an "expanded interface
+    // session" on the NSStatusItem. The button has no action any more, so
+    // performClick does nothing. These helpers return false when the API is
+    // missing (older macOS), and callers then fall back to performClick.
+    // Selectors are looked up at runtime so this also builds with older SDKs.
+
+    /// The NSStatusItem behind MenuBarExtra, which SwiftUI doesn't expose.
+    private func statusItem() -> NSStatusItem? {
+        let selector = NSSelectorFromString("statusItem")
+        guard let window = findStatusButton()?.window, window.responds(to: selector) else { return nil }
+        return window.perform(selector)?.takeUnretainedValue() as? NSStatusItem
+    }
+
+    /// Closes the panel. Returns false if no session is open.
+    private func endExpandedSession() -> Bool {
+        let sessionSelector = NSSelectorFromString("expandedInterfaceSession")
+        let cancelSelector = NSSelectorFromString("cancel")
+        guard let item = statusItem(), item.responds(to: sessionSelector),
+              let session = item.perform(sessionSelector)?.takeUnretainedValue() as? NSObject,
+              session.responds(to: cancelSelector) else { return false }
+        session.perform(cancelSelector)
+        return true
+    }
+
+    /// Opens the panel as a click on the icon would. AppKit has no public call
+    /// for this, hence the private selector.
+    private func requestExpandedSession() -> Bool {
+        let requestSelector = NSSelectorFromString("_requestExpandedInterfaceSession")
+        guard let item = statusItem(), item.responds(to: requestSelector) else { return false }
+        item.perform(requestSelector)
+        return true
     }
 
     func findStatusButton() -> NSStatusBarButton? {
@@ -377,4 +404,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         return nil
     }
+}
+
+/// Registers the window hosting the panel's content with AppDelegate.
+private struct PanelWindowAccessor: NSViewRepresentable {
+    final class TrackingView: NSView {
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if let window { AppDelegate.panelWindow = window }
+        }
+    }
+
+    func makeNSView(context: Context) -> NSView { TrackingView() }
+    func updateNSView(_ nsView: NSView, context: Context) {}
 }

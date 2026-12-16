@@ -1,5 +1,21 @@
 [
   {
+    "version": "1.17.3",
+    "build": 63,
+    "date": "2026-12-16",
+    "highlights": "Panel position, global shortcut and Esc work again on macOS 27",
+    "changes": [
+      {
+        "type": "fixed",
+        "text": "On macOS 27 the panel often opened under the menu bar icon, ignoring the Left, Right and Fullscreen settings. It now opens where you chose, every time."
+      },
+      {
+        "type": "fixed",
+        "text": "On macOS 27 the global shortcut no longer opened the panel, and Esc no longer closed it. Both work again, and so does everything else that closes the panel for you, such as opening Settings."
+      }
+    ]
+  },
+  {
     "version": "1.17.2",
     "build": 62,
     "date": "2026-11-19",

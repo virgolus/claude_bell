@@ -7,14 +7,13 @@ import SwiftUI
 ///   1. Opens it via the standard `showSettingsWindow:` action, so the
 ///      user gets the native ⌘, shortcut, toolbar tabs, and per-tab sizing.
 ///   2. Holds a weak reference to the hosting NSWindow (registered by
-///      `SettingsWindowAccessor` inside the view) so `AppDelegate` can tell
-///      it apart from the menu bar panel window.
+///      `SettingsWindowAccessor` inside the view) so an open Settings
+///      window can be brought forward instead of reopened.
 @MainActor
 final class SettingsWindowController {
     static let shared = SettingsWindowController()
 
     private weak var trackedWindow: NSWindow?
-    var windowRef: NSWindow? { trackedWindow }
 
     /// Set by `OpenSettingsBridge` at app startup. Invokes the official
     /// SwiftUI `openSettings` environment action, which works reliably for
